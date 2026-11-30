@@ -1,0 +1,7 @@
+build/
+results/*.csv
+results/*.png
+*.o
+*.out
+.idea/
+.vscode/

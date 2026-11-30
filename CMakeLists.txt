@@ -1,0 +1,102 @@
+cmake_minimum_required(VERSION 3.16)
+
+project(
+    BenchForge
+    VERSION 0.1.0
+    DESCRIPTION "Modular C++17 performance benchmarking toolkit"
+    LANGUAGES CXX
+)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+option(BENCHFORGE_BUILD_TESTS "Build BenchForge unit tests" ON)
+option(BENCHFORGE_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
+
+add_library(benchforge_core STATIC
+    src/cli.cpp
+    src/config.cpp
+    src/dataset.cpp
+    src/version.cpp
+)
+
+target_include_directories(benchforge_core
+    PUBLIC
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+)
+
+target_compile_definitions(benchforge_core
+    PUBLIC
+        BENCHFORGE_VERSION="${PROJECT_VERSION}"
+)
+
+if(MSVC)
+    target_compile_options(benchforge_core PRIVATE /W4)
+    if(BENCHFORGE_WARNINGS_AS_ERRORS)
+        target_compile_options(benchforge_core PRIVATE /WX)
+    endif()
+else()
+    target_compile_options(benchforge_core PRIVATE -Wall -Wextra -Wpedantic)
+    if(BENCHFORGE_WARNINGS_AS_ERRORS)
+        target_compile_options(benchforge_core PRIVATE -Werror)
+    endif()
+endif()
+
+add_executable(benchforge
+    src/main.cpp
+)
+
+target_link_libraries(benchforge
+    PRIVATE
+        benchforge_core
+)
+
+if(BENCHFORGE_BUILD_TESTS)
+    enable_testing()
+
+    add_executable(benchforge_tests
+        tests/test_phase1.cpp
+    )
+
+    target_link_libraries(benchforge_tests
+        PRIVATE
+            benchforge_core
+    )
+
+    add_executable(benchforge_dataset_tests
+        tests/test_dataset.cpp
+    )
+
+    target_link_libraries(benchforge_dataset_tests
+        PRIVATE
+            benchforge_core
+    )
+
+    foreach(test_target IN ITEMS benchforge_tests benchforge_dataset_tests)
+        if(MSVC)
+            target_compile_options(${test_target} PRIVATE /W4)
+            if(BENCHFORGE_WARNINGS_AS_ERRORS)
+                target_compile_options(${test_target} PRIVATE /WX)
+            endif()
+        else()
+            target_compile_options(${test_target} PRIVATE -Wall -Wextra -Wpedantic)
+            if(BENCHFORGE_WARNINGS_AS_ERRORS)
+                target_compile_options(${test_target} PRIVATE -Werror)
+            endif()
+        endif()
+    endforeach()
+
+    add_test(
+        NAME benchforge_phase1_tests
+        COMMAND benchforge_tests
+        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    add_test(
+        NAME benchforge_dataset_tests
+        COMMAND benchforge_dataset_tests
+        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+endif()

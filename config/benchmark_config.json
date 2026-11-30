@@ -1,0 +1,8 @@
+{
+  "runs": 15,
+  "warmup_runs": 2,
+  "seed": 42,
+  "dataset_sizes": [100, 1000, 5000, 10000],
+  "dataset_types": ["random", "sorted", "reverse", "nearly_sorted", "duplicate_heavy"],
+  "output": "results/benchmark_results.csv"
+}
