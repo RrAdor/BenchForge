@@ -19,3 +19,10 @@
   - `duplicate_heavy`: Samples a small pool of `min(duplicate_cardinality, size)` values (default `10`) from `[min_value, max_value]` and draws all `size` elements uniformly from that pool.
 
 Using an identical configuration and seed controls the input variable in repeated runs. This is necessary for fair benchmarking: observed differences should come from the algorithm under test, not from datasets with different values or orderings. Dataset creation must remain outside the timed interval.
+
+## Sorting Correctness and Comparison (Phase 3)
+
+- Compare sorting implementations using identical copies of the same generated input. This avoids giving algorithms different values, distributions, or initial order.
+- Check correctness against a `std::sort` result outside any future timed region; timing must measure the selected sort operation rather than dataset copying or validation.
+- Use modest input sizes when testing or eventually timing quadratic algorithms (Bubble, Insertion, Selection). Use larger datasets only with algorithms whose expected complexity makes those sizes practical.
+- Record the dataset type, size, and seed with future results so an input can be regenerated for verification.

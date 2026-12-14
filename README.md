@@ -2,22 +2,22 @@
 
 BenchForge is a modular C++17 command-line performance benchmarking toolkit designed to compare sorting algorithms, standard library data structures, approximate memory usage, and compiler optimization levels with reproducible datasets and CSV export.
 
-> **Current Status — Phase 2 (Dataset Generation & Seeded Reproducibility):**
-> Implemented: modular C++17 `DatasetType`, `DatasetConfig`, and `DatasetGenerator` APIs (`random`, `sorted`, `reverse`, `nearly_sorted`, `duplicate_heavy`), seeded reproducibility via `std::mt19937`, config integration, and Phase 1 + Phase 2 unit tests (`ctest`).
-> Upcoming phases will add sorting algorithms, timing/statistics, CSV export, data structure benchmarks, memory estimation, Python/Matplotlib plotting, and multi-flag compiler comparison.
+> **Current Status — Phase 3 (Sorting Algorithms):**
+> Implemented: the C++17 dataset generator and seven ascending sort implementations (Bubble, Insertion, Selection, Merge, Quick, Heap, and `std::sort`), with correctness tests against `std::sort`.
+> Upcoming phases will add timing/statistics, CSV export, data structure benchmarks, memory estimation, Python/Matplotlib plotting, and multi-flag compiler comparison.
 
 ## Features
 
-### Implemented (Phases 1–2)
+### Implemented (Phases 1–3)
 - C++17 modular library (`benchforge_core`) and CLI binary (`benchforge`)
 - `--help` (`-h`) and `--version` (`-V`) flags with compile-time compiler metadata
 - Strongly-typed `BenchmarkConfig` with validation and JSON loading (`config/benchmark_config.json`)
 - Explicit error reporting for invalid CLI arguments, malformed JSON, and unimplemented subcommands
 - Seeded dataset generator (`benchforge::DatasetType`, `benchforge::DatasetConfig`, `benchforge::DatasetGenerator`) supporting `random`, `sorted`, `reverse`, `nearly_sorted`, and `duplicate_heavy` distributions with configurable sizes and seeds
-- Zero-dependency unit test suites (`tests/test_phase1.cpp`, `tests/test_dataset.cpp`) registered with CTest
+- Header-only sorting algorithms under `benchforge::algorithms`, with a separate `benchforge::run_sort()` registry for dispatch
+- Zero-dependency unit test suites for Phase 1, dataset generation, and sorting registered with CTest
 
-### Planned (Phases 3–10)
-- Sorting benchmarks (`Bubble`, `Insertion`, `Selection`, `Merge`, `Quick`, `Heap`, `std::sort`) with correctness verification
+### Planned (Phases 4–10)
 - `std::chrono::steady_clock` timing engine with warm-ups, repetitions, and summary statistics (mean, median, min, max, standard deviation)
 - Container benchmarks (`std::vector`, `std::list`, `std::deque`, `std::set`, `std::unordered_set`) with approximate memory reporting
 - Raw CSV export, `report` summary command, Python/Matplotlib visualizations, and multi-optimization build orchestration (`-O0` to `-O3`, `-Os`)
@@ -35,11 +35,18 @@ BenchForge/
 │   └── ROADMAP.md
 ├── include/
 │   ├── algorithms/
+│   │   ├── bubble_sort.hpp
+│   │   ├── heap_sort.hpp
+│   │   ├── insertion_sort.hpp
+│   │   ├── merge_sort.hpp
+│   │   ├── quick_sort.hpp
+│   │   └── selection_sort.hpp
 │   └── benchforge/
 │       ├── cli.hpp
 │       ├── config.hpp
 │       ├── dataset.hpp
 │       ├── dataset_generator.hpp
+│       ├── sorting_benchmarks.hpp
 │       └── version.hpp
 ├── results/
 ├── scripts/
@@ -49,10 +56,13 @@ BenchForge/
 │   ├── dataset.cpp
 │   ├── dataset_generator.cpp
 │   ├── main.cpp
+│   ├── sorting_benchmarks.cpp
 │   └── version.cpp
 └── tests/
     ├── test_dataset.cpp
-    └── test_phase1.cpp
+    ├── test_dataset_generator.cpp
+    ├── test_phase1.cpp
+    └── test_sorting.cpp
 ```
 
 ## Installation & Build Instructions
@@ -74,11 +84,13 @@ ctest --test-dir build --output-on-failure
 ```bash
 mkdir -p build
 g++ -std=c++17 -Wall -Wextra -Wpedantic -Iinclude -DBENCHFORGE_VERSION='"0.1.0"' \
-    src/cli.cpp src/config.cpp src/dataset.cpp src/dataset_generator.cpp src/version.cpp \
+    src/cli.cpp src/config.cpp src/dataset.cpp src/dataset_generator.cpp src/sorting_benchmarks.cpp \
+    src/version.cpp \
     src/main.cpp -o build/benchforge
 
 g++ -std=c++17 -Wall -Wextra -Wpedantic -Iinclude -DBENCHFORGE_VERSION='"0.1.0"' \
-    src/cli.cpp src/config.cpp src/dataset.cpp src/dataset_generator.cpp src/version.cpp \
+    src/cli.cpp src/config.cpp src/dataset.cpp src/dataset_generator.cpp src/sorting_benchmarks.cpp \
+    src/version.cpp \
     tests/test_phase1.cpp -o build/benchforge_tests
 ./build/benchforge_tests
 
@@ -89,6 +101,11 @@ g++ -std=c++17 -Wall -Wextra -Wpedantic -Iinclude -DBENCHFORGE_VERSION='"0.1.0"'
 g++ -std=c++17 -Wall -Wextra -Wpedantic -Iinclude \
     src/dataset_generator.cpp tests/test_dataset_generator.cpp -o build/benchforge_dataset_generator_tests
 ./build/benchforge_dataset_generator_tests
+
+g++ -std=c++17 -Wall -Wextra -Wpedantic -Iinclude \
+    src/dataset.cpp src/dataset_generator.cpp src/sorting_benchmarks.cpp tests/test_sorting.cpp \
+    -o build/benchforge_sorting_tests
+./build/benchforge_sorting_tests
 ```
 
 ## Usage & CLI Examples
@@ -128,6 +145,36 @@ const std::vector<int> values = benchforge::generate_dataset(config);
 
 An equivalent object-oriented call is `benchforge::DatasetGenerator(config).generate()`. Invalid ranges, duplicate pool sizes, and swap percentages throw `std::invalid_argument`. The existing CLI has no dataset subcommand yet; CLI integration remains optional and does not affect the generator API.
 
+## Sorting Algorithms
+
+Each algorithm is a header-only function in `benchforge::algorithms`, accepts a `std::vector<int>&`, and sorts in ascending order. The independent dispatcher `benchforge::run_sort()` selects an implementation using `SortingAlgorithm`; sorting code contains no timing logic.
+
+| Algorithm | Best time | Average time | Worst time | Additional space |
+|---|---:|---:|---:|---:|
+| Bubble Sort (early exit) | O(n) | O(n^2) | O(n^2) | O(1) |
+| Insertion Sort | O(n) | O(n^2) | O(n^2) | O(1) |
+| Selection Sort | O(n^2) | O(n^2) | O(n^2) | O(1) |
+| Merge Sort | O(n log n) | O(n log n) | O(n log n) | O(n) |
+| Quick Sort (three-way partition) | O(n log n) | O(n log n) | O(n^2) | O(log n) stack |
+| Heap Sort | O(n log n) | O(n log n) | O(n log n) | O(1) |
+| Standard Library (`std::sort`) | O(n log n) | O(n log n) | O(n log n) comparisons | Implementation-dependent (commonly O(log n)) |
+
+Quick Sort recurses only on the smaller partition to bound stack depth; this does not remove its O(n^2) worst-case time. `std::sort` has a standard O(n log n) comparison bound; its internal storage strategy is library-dependent.
+
+Example:
+
+```cpp
+#include "benchforge/sorting_benchmarks.hpp"
+
+#include <vector>
+
+std::vector<int> values{8, -2, 5, 5, 0};
+benchforge::run_sort(benchforge::SortingAlgorithm::Quick, values);
+// values is now {-2, 0, 5, 5, 8}
+```
+
+Individual implementations can also be called directly, for example by including `algorithms/merge_sort.hpp` and using `benchforge::algorithms::merge_sort(values)`. Tests compare every implementation with `std::sort` on common edge cases and Phase 2 dataset types.
+
 ## Planned CSV Format (Phase 5+)
 
 When benchmark execution and CSV export are implemented in later phases, raw results will include:
@@ -136,7 +183,7 @@ When benchmark execution and CSV export are implemented in later phases, raw res
 
 ## Limitations
 
-- Phases 1–2 cover the CLI skeleton, configuration parser/validator, and dataset generator; benchmarking subcommands (`sort`, `structures`, `report`) intentionally return an unimplemented error until their phases are built.
+- Phases 1–3 cover the CLI skeleton, configuration parser/validator, dataset generator, and sorting algorithms; benchmarking subcommands (`sort`, `structures`, `report`) intentionally return an unimplemented error until their phases are built.
 - Built-in JSON configuration loading intentionally supports BenchForge's flat configuration schema rather than arbitrary nested JSON structures, avoiding external JSON dependencies.
 - Memory estimates and wall-clock microbenchmarks (in upcoming phases) are subject to OS scheduling, allocator internals, cache state, and thermal behavior; see [docs/BENCHMARK_METHODOLOGY.md](docs/BENCHMARK_METHODOLOGY.md).
 

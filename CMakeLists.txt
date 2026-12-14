@@ -20,6 +20,7 @@ add_library(benchforge_core STATIC
     src/config.cpp
     src/dataset.cpp
     src/dataset_generator.cpp
+    src/sorting_benchmarks.cpp
     src/version.cpp
 )
 
@@ -84,10 +85,20 @@ if(BENCHFORGE_BUILD_TESTS)
             benchforge_core
     )
 
+    add_executable(benchforge_sorting_tests
+        tests/test_sorting.cpp
+    )
+
+    target_link_libraries(benchforge_sorting_tests
+        PRIVATE
+            benchforge_core
+    )
+
     foreach(test_target IN ITEMS
             benchforge_tests
             benchforge_dataset_tests
-            benchforge_dataset_generator_tests)
+            benchforge_dataset_generator_tests
+            benchforge_sorting_tests)
         if(MSVC)
             target_compile_options(${test_target} PRIVATE /W4)
             if(BENCHFORGE_WARNINGS_AS_ERRORS)
@@ -116,6 +127,12 @@ if(BENCHFORGE_BUILD_TESTS)
     add_test(
         NAME benchforge_dataset_generator_tests
         COMMAND benchforge_dataset_generator_tests
+        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    add_test(
+        NAME benchforge_sorting_tests
+        COMMAND benchforge_sorting_tests
         WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
     )
 endif()
