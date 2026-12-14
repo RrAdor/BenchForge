@@ -15,6 +15,8 @@ BenchForge separates CLI parsing, configuration management, dataset generation, 
   - Project name, semantic version, and compile-time compiler identification (`compiler_name()`, `compiler_version()`).
 - `include/benchforge/dataset.hpp`, `src/dataset.cpp`
   - `DatasetType` enum (`Random`, `Sorted`, `ReverseSorted`, `NearlySorted`, `DuplicateHeavy`), canonical string conversion/parsing (`to_string()`, `parse_dataset_type()`), `DatasetSpec` validation (`validate_dataset_spec()`), and `generate_dataset()` producing reproducible `std::vector<int>` datasets completely independent of timing logic.
+- `include/benchforge/dataset_generator.hpp`, `src/dataset_generator.cpp`
+  - Reusable `DatasetConfig` and `DatasetGenerator` interface for random, ascending, descending, nearly sorted, and duplicate-heavy `std::vector<int>` data. The generator validates applicable settings and uses a local `std::mt19937` engine seeded from the configuration. The existing `DatasetSpec` API delegates generation to this module; it has no dependency on the CLI or benchmark timer.
 - `include/benchforge/config.hpp`, `src/config.cpp`
   - `BenchmarkConfig` schema, default configuration, invariant validation (`validate_config()`, delegating dataset type validation to `parse_dataset_type()`), human-readable formatting (`format_config()`), and standard-library JSON config loading (`load_config_from_file()`).
 - `include/benchforge/cli.hpp`, `src/cli.cpp`
@@ -23,6 +25,8 @@ BenchForge separates CLI parsing, configuration management, dataset generation, 
   - Minimal entry point forwarding `argc`/`argv` and standard streams into `benchforge::run_cli()`.
 - `tests/test_phase1.cpp`, `tests/test_dataset.cpp`
   - Standalone C++17 unit tests verifying config defaults, validation, JSON parsing/error cases, CLI behavior, and all dataset generation distributions/edge cases.
+- `tests/test_dataset_generator.cpp`
+  - Standalone tests for the reusable generator, including seed reproducibility, input validation, and empty/single/large datasets.
 
 ## Dependency Direction
 

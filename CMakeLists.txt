@@ -19,6 +19,7 @@ add_library(benchforge_core STATIC
     src/cli.cpp
     src/config.cpp
     src/dataset.cpp
+    src/dataset_generator.cpp
     src/version.cpp
 )
 
@@ -74,7 +75,19 @@ if(BENCHFORGE_BUILD_TESTS)
             benchforge_core
     )
 
-    foreach(test_target IN ITEMS benchforge_tests benchforge_dataset_tests)
+    add_executable(benchforge_dataset_generator_tests
+        tests/test_dataset_generator.cpp
+    )
+
+    target_link_libraries(benchforge_dataset_generator_tests
+        PRIVATE
+            benchforge_core
+    )
+
+    foreach(test_target IN ITEMS
+            benchforge_tests
+            benchforge_dataset_tests
+            benchforge_dataset_generator_tests)
         if(MSVC)
             target_compile_options(${test_target} PRIVATE /W4)
             if(BENCHFORGE_WARNINGS_AS_ERRORS)
@@ -97,6 +110,12 @@ if(BENCHFORGE_BUILD_TESTS)
     add_test(
         NAME benchforge_dataset_tests
         COMMAND benchforge_dataset_tests
+        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    add_test(
+        NAME benchforge_dataset_generator_tests
+        COMMAND benchforge_dataset_generator_tests
         WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
     )
 endif()

@@ -9,11 +9,13 @@
 - Memory values may be estimates; label them clearly and document assumptions.
 
 ## Dataset Generation Methodology (Phase 2)
-- All datasets are generated as `std::vector<int>` by `benchforge::generate_dataset()` prior to timing any benchmarked operation.
-- **Reproducibility**: Stochastic generators (`random`, `nearly_sorted`, `duplicate_heavy`) seed `std::mt19937_64` explicitly from `DatasetSpec::seed` (default `42`). Given the same `DatasetSpec`, generated inputs are byte-for-byte reproducible across runs.
+- All datasets are generated as `std::vector<int>` by `benchforge::DatasetGenerator` (or its `generate_dataset()` convenience function) prior to timing any benchmarked operation.
+- **Reproducibility**: Stochastic generators (`random`, `nearly_sorted`, `duplicate_heavy`) use a local `std::mt19937` seeded explicitly from `DatasetConfig::seed` (default `42`). Reusing the same configuration and seed produces identical inputs, so algorithm comparisons use equivalent data rather than generator timing or different random samples.
 - **Distributions**:
   - `random`: Uniform integer distribution across `[min_value, max_value]` (default `[-1000000, 1000000]`).
   - `sorted`: Strictly ascending sequence `0, 1, ..., size - 1`.
   - `reverse`: Strictly descending sequence `size - 1, ..., 0`.
-  - `nearly_sorted`: Starts from `0, 1, ..., size - 1` and applies `round(size * perturbation_ratio)` (minimum `1` when `size >= 2` and `perturbation_ratio > 0`) local swaps within a bounded window (`max(4, size / 100)` capped at `size - 1`), keeping inversions localized.
+  - `nearly_sorted`: Starts from `0, 1, ..., size - 1` and applies approximately `size * nearly_sorted_swap_percentage / 100` local swaps within a bounded window (`max(4, size / 100)` capped at `size - 1`); a positive percentage performs at least one swap for datasets of at least two elements.
   - `duplicate_heavy`: Samples a small pool of `min(duplicate_cardinality, size)` values (default `10`) from `[min_value, max_value]` and draws all `size` elements uniformly from that pool.
+
+Using an identical configuration and seed controls the input variable in repeated runs. This is necessary for fair benchmarking: observed differences should come from the algorithm under test, not from datasets with different values or orderings. Dataset creation must remain outside the timed interval.
