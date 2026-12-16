@@ -1,7 +1,7 @@
 # Benchmark methodology
 - Use `std::chrono::steady_clock`.
 - Run warm-up and repeated measurements.
-- Report raw measurements and median, mean, min, max, standard deviation.
+- Keep raw measurements and report median, mean, min, and max (standard deviation is not currently calculated).
 - Ensure algorithms use identical datasets and validate output.
 - Do not time dataset generation or CSV writing as part of algorithm execution.
 - Explain compiler, CPU, OS, dataset, seed and optimization settings.
@@ -19,6 +19,16 @@
   - `duplicate_heavy`: Samples a small pool of `min(duplicate_cardinality, size)` values (default `10`) from `[min_value, max_value]` and draws all `size` elements uniformly from that pool.
 
 Using an identical configuration and seed controls the input variable in repeated runs. This is necessary for fair benchmarking: observed differences should come from the algorithm under test, not from datasets with different values or orderings. Dataset creation must remain outside the timed interval.
+
+## BenchmarkRunner Methodology (Phase 4)
+
+`BenchmarkRunner` accepts an already generated `std::vector<int>` and a named callback, or uses the existing sorting registry. Its `DatasetConfig` overload generates the dataset once before beginning trials. For every warm-up and measured trial, the runner copies the original input before the clock starts. It calls `std::chrono::steady_clock::now()` immediately before the callback and again immediately after it returns; it does not include allocation/copying, expected-result preparation, or output validation in the elapsed duration.
+
+Warm-ups are executed and correctness-checked to exercise the code before measurement, but their durations are discarded. The result retains only measured durations in microseconds, plus run counts and min/max/arithmetic mean/median computed from those durations. The runner compares each output with an independently sorted reference after stopping the clock; an incorrect result raises an error rather than being reported as a successful timing.
+
+Excluding dataset copying focuses the reported value on the sort callback and guarantees that each run begins with the same original values/order. This is useful for algorithm comparisons but is not a measurement of end-to-end application cost: callers interested in copying or input preparation should measure those as separate operations.
+
+Microbenchmarks have limits. Clock resolution and callback/dispatch overhead can be significant for tiny inputs; OS scheduling, competing processes, cache and branch-predictor state, CPU frequency scaling, thermal throttling, compiler optimization, and library/compiler versions all influence results. Warm-ups do not eliminate these effects. Use enough repetitions, compare distributions and raw measurements, record environment details, and avoid treating results from one machine or run as universal performance claims.
 
 ## Sorting Correctness and Comparison (Phase 3)
 

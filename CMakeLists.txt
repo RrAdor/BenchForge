@@ -16,6 +16,7 @@ option(BENCHFORGE_BUILD_TESTS "Build BenchForge unit tests" ON)
 option(BENCHFORGE_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
 
 add_library(benchforge_core STATIC
+    src/benchmark_runner.cpp
     src/cli.cpp
     src/config.cpp
     src/dataset.cpp
@@ -94,11 +95,21 @@ if(BENCHFORGE_BUILD_TESTS)
             benchforge_core
     )
 
+    add_executable(benchforge_benchmark_runner_tests
+        tests/test_benchmark_runner.cpp
+    )
+
+    target_link_libraries(benchforge_benchmark_runner_tests
+        PRIVATE
+            benchforge_core
+    )
+
     foreach(test_target IN ITEMS
             benchforge_tests
             benchforge_dataset_tests
             benchforge_dataset_generator_tests
-            benchforge_sorting_tests)
+            benchforge_sorting_tests
+            benchforge_benchmark_runner_tests)
         if(MSVC)
             target_compile_options(${test_target} PRIVATE /W4)
             if(BENCHFORGE_WARNINGS_AS_ERRORS)
@@ -133,6 +144,12 @@ if(BENCHFORGE_BUILD_TESTS)
     add_test(
         NAME benchforge_sorting_tests
         COMMAND benchforge_sorting_tests
+        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    add_test(
+        NAME benchforge_benchmark_runner_tests
+        COMMAND benchforge_benchmark_runner_tests
         WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
     )
 endif()

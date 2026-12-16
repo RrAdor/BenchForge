@@ -2,23 +2,23 @@
 
 BenchForge is a modular C++17 command-line performance benchmarking toolkit designed to compare sorting algorithms, standard library data structures, approximate memory usage, and compiler optimization levels with reproducible datasets and CSV export.
 
-> **Current Status — Phase 3 (Sorting Algorithms):**
-> Implemented: the C++17 dataset generator and seven ascending sort implementations (Bubble, Insertion, Selection, Merge, Quick, Heap, and `std::sort`), with correctness tests against `std::sort`.
-> Upcoming phases will add timing/statistics, CSV export, data structure benchmarks, memory estimation, Python/Matplotlib plotting, and multi-flag compiler comparison.
+> **Current Status — Phase 4 (Benchmarking Engine):**
+> Implemented: the C++17 dataset generator, seven ascending sort implementations, and a reusable `steady_clock` runner with warm-ups, repeated measurements, raw timings, summary statistics, and output validation.
+> Upcoming phases will add CSV export, data structure benchmarks, memory estimation, Python/Matplotlib plotting, and multi-flag compiler comparison.
 
 ## Features
 
-### Implemented (Phases 1–3)
+### Implemented (Phases 1–4)
 - C++17 modular library (`benchforge_core`) and CLI binary (`benchforge`)
 - `--help` (`-h`) and `--version` (`-V`) flags with compile-time compiler metadata
 - Strongly-typed `BenchmarkConfig` with validation and JSON loading (`config/benchmark_config.json`)
 - Explicit error reporting for invalid CLI arguments, malformed JSON, and unimplemented subcommands
 - Seeded dataset generator (`benchforge::DatasetType`, `benchforge::DatasetConfig`, `benchforge::DatasetGenerator`) supporting `random`, `sorted`, `reverse`, `nearly_sorted`, and `duplicate_heavy` distributions with configurable sizes and seeds
 - Header-only sorting algorithms under `benchforge::algorithms`, with a separate `benchforge::run_sort()` registry for dispatch
-- Zero-dependency unit test suites for Phase 1, dataset generation, and sorting registered with CTest
+- Reusable benchmark runner recording raw microsecond timings, min/max/average/median, and dataset metadata
+- Zero-dependency unit test suites for Phase 1, dataset generation, sorting, and benchmarking registered with CTest
 
 ### Planned (Phases 4–10)
-- `std::chrono::steady_clock` timing engine with warm-ups, repetitions, and summary statistics (mean, median, min, max, standard deviation)
 - Container benchmarks (`std::vector`, `std::list`, `std::deque`, `std::set`, `std::unordered_set`) with approximate memory reporting
 - Raw CSV export, `report` summary command, Python/Matplotlib visualizations, and multi-optimization build orchestration (`-O0` to `-O3`, `-Os`)
 
@@ -42,6 +42,8 @@ BenchForge/
 │   │   ├── quick_sort.hpp
 │   │   └── selection_sort.hpp
 │   └── benchforge/
+│       ├── benchmark_result.hpp
+│       ├── benchmark_runner.hpp
 │       ├── cli.hpp
 │       ├── config.hpp
 │       ├── dataset.hpp
@@ -51,6 +53,7 @@ BenchForge/
 ├── results/
 ├── scripts/
 ├── src/
+│   ├── benchmark_runner.cpp
 │   ├── cli.cpp
 │   ├── config.cpp
 │   ├── dataset.cpp
@@ -59,6 +62,7 @@ BenchForge/
 │   ├── sorting_benchmarks.cpp
 │   └── version.cpp
 └── tests/
+    ├── test_benchmark_runner.cpp
     ├── test_dataset.cpp
     ├── test_dataset_generator.cpp
     ├── test_phase1.cpp
@@ -84,7 +88,7 @@ ctest --test-dir build --output-on-failure
 ```bash
 mkdir -p build
 g++ -std=c++17 -Wall -Wextra -Wpedantic -Iinclude -DBENCHFORGE_VERSION='"0.1.0"' \
-    src/cli.cpp src/config.cpp src/dataset.cpp src/dataset_generator.cpp src/sorting_benchmarks.cpp \
+    src/benchmark_runner.cpp src/cli.cpp src/config.cpp src/dataset.cpp src/dataset_generator.cpp src/sorting_benchmarks.cpp \
     src/version.cpp \
     src/main.cpp -o build/benchforge
 
@@ -106,6 +110,11 @@ g++ -std=c++17 -Wall -Wextra -Wpedantic -Iinclude \
     src/dataset.cpp src/dataset_generator.cpp src/sorting_benchmarks.cpp tests/test_sorting.cpp \
     -o build/benchforge_sorting_tests
 ./build/benchforge_sorting_tests
+
+g++ -std=c++17 -Wall -Wextra -Wpedantic -Iinclude \
+    src/benchmark_runner.cpp src/dataset.cpp src/dataset_generator.cpp src/sorting_benchmarks.cpp \
+    tests/test_benchmark_runner.cpp -o build/benchforge_benchmark_runner_tests
+./build/benchforge_benchmark_runner_tests
 ```
 
 ## Usage & CLI Examples
@@ -175,17 +184,36 @@ benchforge::run_sort(benchforge::SortingAlgorithm::Quick, values);
 
 Individual implementations can also be called directly, for example by including `algorithms/merge_sort.hpp` and using `benchforge::algorithms::merge_sort(values)`. Tests compare every implementation with `std::sort` on common edge cases and Phase 2 dataset types.
 
+## Benchmarking
+
+`BenchmarkRunner` accepts any named sorting callback and a pre-generated dataset, or dispatches a registered `SortingAlgorithm`. Its `DatasetConfig` overload generates the input once before any trial. Each trial copies that original input before timing, calls the sort callback between two `std::chrono::steady_clock` reads, and checks the resulting values against a sorted reference after timing. Warm-up calls are validated but excluded from the raw timing vector and all statistics.
+
+```cpp
+#include "benchforge/benchmark_runner.hpp"
+
+benchforge::DatasetConfig config;
+config.type = benchforge::DatasetType::Random;
+config.size = 1000;
+config.seed = 42;
+
+const benchforge::BenchmarkResult result =
+    benchforge::BenchmarkRunner(2, 10).run(benchforge::SortingAlgorithm::Quick, config);
+// result.execution_times_microseconds contains only the 10 measured trials.
+```
+
+The result records algorithm and dataset metadata, optional seed, run counts, raw microsecond measurements, and minimum, maximum, average, and median times. Copying is excluded so the measurements focus on the sort operation rather than input preparation; this also provides every trial with an identical unsorted input. As with other microbenchmarks, timer and callback overhead, scheduling, cache state, CPU frequency, compiler settings, and thermal conditions can affect short measurements. Compare repeated runs in controlled conditions and do not interpret a single result as a general performance guarantee.
+
 ## Planned CSV Format (Phase 5+)
 
-When benchmark execution and CSV export are implemented in later phases, raw results will include:
+When CSV export is added in a later phase, it can serialize raw results such as:
 
 `benchmark_id,category,algorithm,operation,dataset_type,dataset_size,iteration,elapsed_time,memory_estimate,compiler,compiler_version,optimization_flag,success_status`
 
 ## Limitations
 
-- Phases 1–3 cover the CLI skeleton, configuration parser/validator, dataset generator, and sorting algorithms; benchmarking subcommands (`sort`, `structures`, `report`) intentionally return an unimplemented error until their phases are built.
+- Phases 1–4 cover the CLI skeleton, configuration parser/validator, dataset generator, sorting algorithms, and the library benchmarking runner; benchmarking subcommands (`sort`, `structures`, `report`) remain unimplemented pending CLI integration.
 - Built-in JSON configuration loading intentionally supports BenchForge's flat configuration schema rather than arbitrary nested JSON structures, avoiding external JSON dependencies.
-- Memory estimates and wall-clock microbenchmarks (in upcoming phases) are subject to OS scheduling, allocator internals, cache state, and thermal behavior; see [docs/BENCHMARK_METHODOLOGY.md](docs/BENCHMARK_METHODOLOGY.md).
+- Memory estimates and wall-clock microbenchmarks are subject to OS scheduling, allocator internals, cache state, and thermal behavior; see [docs/BENCHMARK_METHODOLOGY.md](docs/BENCHMARK_METHODOLOGY.md).
 
 ## Screenshots
 

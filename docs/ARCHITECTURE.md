@@ -9,7 +9,7 @@ BenchForge separates CLI parsing, configuration management, dataset generation, 
 - **RAII and explicit error handling**: File streams and test fixtures rely on RAII, and configuration/CLI operations return structured results (`ConfigResult`, `CliOptions`) with explicit error messages instead of silently failing.
 - **No fake placeholders**: Unimplemented subcommands (`sort`, `structures`, `report`) fail cleanly with an explicit not-implemented message until their corresponding command phases are complete.
 
-## Phase 1–3 Module Layout
+## Phase 1–4 Module Layout
 
 - `include/benchforge/version.hpp`, `src/version.cpp`
   - Project name, semantic version, and compile-time compiler identification (`compiler_name()`, `compiler_version()`).
@@ -21,6 +21,8 @@ BenchForge separates CLI parsing, configuration management, dataset generation, 
   - Header-only implementations for bubble, insertion, selection, merge, quick, and heap sort. Each accepts `std::vector<int>&` and sorts in ascending order; these functions do not know about datasets, CLI parsing, or timing.
 - `include/benchforge/sorting_benchmarks.hpp`, `src/sorting_benchmarks.cpp`
   - `SortingAlgorithm` registry, name conversion/parsing, and `run_sort()` dispatcher. The dispatcher connects a selected algorithm to its implementation without mixing registration or future orchestration into individual algorithm headers.
+- `include/benchforge/benchmark_result.hpp`, `include/benchforge/benchmark_runner.hpp`, `src/benchmark_runner.cpp`
+  - `BenchmarkResult` retains algorithm and dataset metadata, optional seed, run counts, raw microsecond durations, and min/max/average/median statistics. `BenchmarkRunner` accepts a generic sorting callback or the existing sorting registry, and can generate a dataset once through `DatasetConfig`. It owns timing and validation without adding dependencies from algorithm implementations back to benchmark code.
 - `include/benchforge/config.hpp`, `src/config.cpp`
   - `BenchmarkConfig` schema, default configuration, invariant validation (`validate_config()`, delegating dataset type validation to `parse_dataset_type()`), human-readable formatting (`format_config()`), and standard-library JSON config loading (`load_config_from_file()`).
 - `include/benchforge/cli.hpp`, `src/cli.cpp`
@@ -33,6 +35,8 @@ BenchForge separates CLI parsing, configuration management, dataset generation, 
   - Standalone tests for the reusable generator, including seed reproducibility, input validation, and empty/single/large datasets.
 - `tests/test_sorting.cpp`
   - Compares all seven sorting choices against `std::sort` over edge cases, Phase 2 dataset types, and appropriately sized random data.
+- `tests/test_benchmark_runner.cpp`
+  - Checks timing result shape, warm-up exclusion, metadata, callback and registry integration, correctness validation, edge cases, and invalid inputs.
 
 ## Dependency Direction
 
@@ -41,14 +45,14 @@ src/main.cpp  ──▶  benchforge::cli  ──▶  benchforge::config  ──�
                                     └──▶ benchforge::version
 ```
 
-Planned modules (`benchmark`, `statistics`, `memory`, `csv_exporter`, `report`) will plug cleanly behind `benchforge::cli` in subsequent phases while consuming `benchforge::dataset` and the sorting registry outside or inside measured intervals as appropriate.
+Future modules (`memory`, `csv_exporter`, `report`) can consume `BenchmarkResult` and its raw measurements without changing the dataset generator or sorting algorithms.
 
 ## Sorting and Future Benchmark Integration
 
-The algorithm headers are independent and header-only. The sorting registry provides the stable selection point for callers that need to choose an implementation by enum or parsed name. A future benchmark runner can generate one dataset, create an equivalent input copy per algorithm, call `run_sort()` around only the operation being measured, and validate sorted results outside the timed interval. No timer or benchmark engine is part of the current sorting module.
+The algorithm headers are independent and header-only. The sorting registry provides a stable selection point for callers that need to choose an implementation by enum or parsed name. `BenchmarkRunner` generates or accepts one source dataset, makes each trial's working copy before timing, invokes the callback between steady-clock reads, and checks the sorted output after timing.
 
 ```text
-future benchmark runner ──▶ DatasetGenerator ──▶ input dataset
+BenchmarkRunner ──────────▶ DatasetGenerator ──▶ input dataset
           │
           └──▶ run_sort() ──▶ selected benchforge::algorithms implementation
 ```
