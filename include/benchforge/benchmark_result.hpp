@@ -21,6 +21,11 @@ struct BenchmarkResult {
     double maximum_time_microseconds = 0.0;
     double average_time_microseconds = 0.0;
     double median_time_microseconds = 0.0;
+    std::optional<double> sample_standard_deviation_microseconds;
+    std::optional<double> sample_variance_microseconds_squared;
+    std::optional<double> p90_time_microseconds;
+    std::optional<double> p95_time_microseconds;
+    std::optional<double> p99_time_microseconds;
 };
 
 } // namespace benchforge

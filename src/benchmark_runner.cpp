@@ -1,5 +1,7 @@
 #include "benchforge/benchmark_runner.hpp"
 
+#include "benchforge/statistics.hpp"
+
 #include <algorithm>
 #include <chrono>
 #include <stdexcept>
@@ -66,23 +68,17 @@ BenchmarkResult BenchmarkRunner::run(const std::string& algorithm_name,
         execute(true);
     }
 
-    std::vector<double> sorted_times = result.execution_times_microseconds;
-    std::sort(sorted_times.begin(), sorted_times.end());
-    result.minimum_time_microseconds = sorted_times.front();
-    result.maximum_time_microseconds = sorted_times.back();
-    double total = 0.0;
-    for (const double time : result.execution_times_microseconds) {
-        total += time;
-    }
-    result.average_time_microseconds =
-        total / static_cast<double>(result.execution_times_microseconds.size());
-    const std::size_t middle = sorted_times.size() / 2;
-    if (sorted_times.size() % 2 == 0) {
-        result.median_time_microseconds =
-            (sorted_times[middle - 1] + sorted_times[middle]) / 2.0;
-    } else {
-        result.median_time_microseconds = sorted_times[middle];
-    }
+    const StatisticsSummary statistics =
+        calculate_statistics(result.execution_times_microseconds);
+    result.minimum_time_microseconds = *statistics.minimum;
+    result.maximum_time_microseconds = *statistics.maximum;
+    result.average_time_microseconds = *statistics.mean;
+    result.median_time_microseconds = *statistics.median;
+    result.sample_standard_deviation_microseconds = statistics.sample_standard_deviation;
+    result.sample_variance_microseconds_squared = statistics.sample_variance;
+    result.p90_time_microseconds = statistics.p90;
+    result.p95_time_microseconds = statistics.p95;
+    result.p99_time_microseconds = statistics.p99;
     return result;
 }
 

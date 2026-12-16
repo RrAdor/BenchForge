@@ -61,6 +61,13 @@ void test_measured_runs_and_statistics() {
            "minimum should not exceed average");
     expect(result.average_time_microseconds <= result.maximum_time_microseconds,
            "average should not exceed maximum");
+    expect(result.sample_variance_microseconds_squared.has_value() &&
+               result.sample_standard_deviation_microseconds.has_value(),
+           "runner should populate shared sample statistics");
+    expect(result.p90_time_microseconds.has_value() &&
+               result.p95_time_microseconds.has_value() &&
+               result.p99_time_microseconds.has_value(),
+           "runner should populate shared percentile statistics");
 
     std::vector<double> sorted_times = result.execution_times_microseconds;
     std::sort(sorted_times.begin(), sorted_times.end());

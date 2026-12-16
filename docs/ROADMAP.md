@@ -4,7 +4,7 @@
 2. [x] Reusable dataset generator, validation, tests, and seeded reproducibility
 3. [x] Sorting implementations and correctness tests
 4. [x] Timing runner and statistics
-5. [ ] CSV export and tests
+5. [x] Statistical analysis, CSV export, and tests
 6. [ ] Data structure benchmarks
 7. [ ] Memory estimates
 8. [ ] Python plots and report

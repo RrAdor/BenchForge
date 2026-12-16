@@ -19,9 +19,11 @@ add_library(benchforge_core STATIC
     src/benchmark_runner.cpp
     src/cli.cpp
     src/config.cpp
+    src/csv_exporter.cpp
     src/dataset.cpp
     src/dataset_generator.cpp
     src/sorting_benchmarks.cpp
+    src/statistics.cpp
     src/version.cpp
 )
 
@@ -104,12 +106,32 @@ if(BENCHFORGE_BUILD_TESTS)
             benchforge_core
     )
 
+    add_executable(benchforge_statistics_tests
+        tests/test_statistics.cpp
+    )
+
+    target_link_libraries(benchforge_statistics_tests
+        PRIVATE
+            benchforge_core
+    )
+
+    add_executable(benchforge_csv_exporter_tests
+        tests/test_csv_exporter.cpp
+    )
+
+    target_link_libraries(benchforge_csv_exporter_tests
+        PRIVATE
+            benchforge_core
+    )
+
     foreach(test_target IN ITEMS
             benchforge_tests
             benchforge_dataset_tests
             benchforge_dataset_generator_tests
             benchforge_sorting_tests
-            benchforge_benchmark_runner_tests)
+            benchforge_benchmark_runner_tests
+            benchforge_statistics_tests
+            benchforge_csv_exporter_tests)
         if(MSVC)
             target_compile_options(${test_target} PRIVATE /W4)
             if(BENCHFORGE_WARNINGS_AS_ERRORS)
@@ -150,6 +172,18 @@ if(BENCHFORGE_BUILD_TESTS)
     add_test(
         NAME benchforge_benchmark_runner_tests
         COMMAND benchforge_benchmark_runner_tests
+        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    add_test(
+        NAME benchforge_statistics_tests
+        COMMAND benchforge_statistics_tests
+        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+
+    add_test(
+        NAME benchforge_csv_exporter_tests
+        COMMAND benchforge_csv_exporter_tests
         WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
     )
 endif()

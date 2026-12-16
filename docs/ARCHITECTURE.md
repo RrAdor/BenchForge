@@ -9,7 +9,7 @@ BenchForge separates CLI parsing, configuration management, dataset generation, 
 - **RAII and explicit error handling**: File streams and test fixtures rely on RAII, and configuration/CLI operations return structured results (`ConfigResult`, `CliOptions`) with explicit error messages instead of silently failing.
 - **No fake placeholders**: Unimplemented subcommands (`sort`, `structures`, `report`) fail cleanly with an explicit not-implemented message until their corresponding command phases are complete.
 
-## Phase 1–4 Module Layout
+## Phase 1–5 Module Layout
 
 - `include/benchforge/version.hpp`, `src/version.cpp`
   - Project name, semantic version, and compile-time compiler identification (`compiler_name()`, `compiler_version()`).
@@ -22,7 +22,11 @@ BenchForge separates CLI parsing, configuration management, dataset generation, 
 - `include/benchforge/sorting_benchmarks.hpp`, `src/sorting_benchmarks.cpp`
   - `SortingAlgorithm` registry, name conversion/parsing, and `run_sort()` dispatcher. The dispatcher connects a selected algorithm to its implementation without mixing registration or future orchestration into individual algorithm headers.
 - `include/benchforge/benchmark_result.hpp`, `include/benchforge/benchmark_runner.hpp`, `src/benchmark_runner.cpp`
-  - `BenchmarkResult` retains algorithm and dataset metadata, optional seed, run counts, raw microsecond durations, and min/max/average/median statistics. `BenchmarkRunner` accepts a generic sorting callback or the existing sorting registry, and can generate a dataset once through `DatasetConfig`. It owns timing and validation without adding dependencies from algorithm implementations back to benchmark code.
+  - `BenchmarkResult` retains algorithm and dataset metadata, optional seed, run counts, raw microsecond durations, and statistical summaries. `BenchmarkRunner` accepts a generic sorting callback or the existing sorting registry, generates a dataset once through `DatasetConfig`, and delegates summary calculations to the shared statistics module.
+- `include/benchforge/statistics.hpp`, `src/statistics.cpp`
+  - Independent calculation of minimum, maximum, mean, median, sample variance, sample standard deviation, and interpolated percentiles. Empty inputs have undefined optional metrics; sample dispersion is undefined for fewer than two values.
+- `include/benchforge/csv_exporter.hpp`, `src/csv_exporter.cpp`
+  - Writes summary rows or raw per-run rows from `BenchmarkResult`, with escaped CSV fields, microsecond units, round-trip floating-point precision, explicit write errors, and opt-in overwrite. This module has no sorting or timing dependency.
 - `include/benchforge/config.hpp`, `src/config.cpp`
   - `BenchmarkConfig` schema, default configuration, invariant validation (`validate_config()`, delegating dataset type validation to `parse_dataset_type()`), human-readable formatting (`format_config()`), and standard-library JSON config loading (`load_config_from_file()`).
 - `include/benchforge/cli.hpp`, `src/cli.cpp`
@@ -37,6 +41,10 @@ BenchForge separates CLI parsing, configuration management, dataset generation, 
   - Compares all seven sorting choices against `std::sort` over edge cases, Phase 2 dataset types, and appropriately sized random data.
 - `tests/test_benchmark_runner.cpp`
   - Checks timing result shape, warm-up exclusion, metadata, callback and registry integration, correctness validation, edge cases, and invalid inputs.
+- `tests/test_statistics.cpp`
+  - Verifies empty/single/multiple samples, dispersion formulas, percentile interpolation, input preservation, and invalid values.
+- `tests/test_csv_exporter.cpp`
+  - Verifies CSV schemas and row counts, raw and summary output, escaping, precision, empty results, overwrite policy, and file errors.
 
 ## Dependency Direction
 
@@ -45,7 +53,7 @@ src/main.cpp  ──▶  benchforge::cli  ──▶  benchforge::config  ──�
                                     └──▶ benchforge::version
 ```
 
-Future modules (`memory`, `csv_exporter`, `report`) can consume `BenchmarkResult` and its raw measurements without changing the dataset generator or sorting algorithms.
+Future modules (`memory`, `report`) can consume `BenchmarkResult` and its raw measurements without changing the dataset generator or sorting algorithms. The current CLI does not run benchmarks or import CSV; callers use the library runner and exporter directly.
 
 ## Sorting and Future Benchmark Integration
 
@@ -55,4 +63,6 @@ The algorithm headers are independent and header-only. The sorting registry prov
 BenchmarkRunner ──────────▶ DatasetGenerator ──▶ input dataset
           │
           └──▶ run_sort() ──▶ selected benchforge::algorithms implementation
+          │
+          └──▶ statistics ──▶ BenchmarkResult ──▶ CSVExporter
 ```
